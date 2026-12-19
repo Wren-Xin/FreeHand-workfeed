@@ -81,7 +81,11 @@ provenance attestation is visible (`npm audit signatures` or the package page).
 - **Never re-publish a version number**: bump to a patch (e.g. 0.1.1) and re-run the gate.
 - **Tag pushed but publish failed**: delete the local+remote tag (`git push origin :refs/tags/v0.1.0`)
   and re-cut after fixing the cause; do not force-move a tag that others may have fetched.
-- **Provenance missing**: re-publish from an environment with GitHub OIDC access, or document
-  why it was skipped; do not silently ship without it.
+- **Provenance missing**: do NOT re-publish the same version to add provenance — that collides
+  with "never re-publish a version number". Instead, within the 72h unpublish window unpublish the
+  version, then re-publish it once with `--provenance` from an environment that can reach the
+  GitHub OIDC token. Past the window, deprecate the version and ship a patch (e.g. 0.1.1) with
+  provenance. If provenance genuinely cannot be produced, publish WITHOUT it and say so in the
+  release notes — an explicitly-accepted unsigned release is better than a version-number collision.
 - **CI red after release**: treat `main` as broken; the fix ships in the next patch, not by
   rewriting the released tag.
