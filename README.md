@@ -4,7 +4,7 @@
 
 跨 harness 的工作流证据层之 FreeHand 侧：读取 [FreeHand](https://github.com/microsoft/FreeHand) 的官方 CallTrace，重放为追加式 JSONL 账、聚合出模型可读 digest——不做采集，只做读取适配与证据对账。
 
-**状态：开发中（CLI 未提供，暂以库/测试形态存在）。** import 适配层与 replay/digest 内核已落地并有测试覆盖；checkpoint 契约与 skills 尚未写入。行为契约见 `docs/schema.md`。
+**状态：开发中（CLI 未提供，暂以库/测试形态存在）。** import 适配层、replay/digest 内核、checkpoint/evidence 生产者与 skills 均已落地并有测试覆盖。
 
 ## 组成
 
@@ -12,10 +12,26 @@
 |---|---|---|
 | `import` | CallTrace → 追加式 workfeed JSONL（wire v4，幂等，按 call id 去重） | 已落地 |
 | `replay` / `digest` | 聚合三事实（checkpoint 链 / 调用失败 / 重试分列）+ evidence 哈希账上对账 → 模型可读 markdown | 已落地 |
-| checkpoint 契约 skill + evidence 登记生产者 | Agent Skills 格式 | 未落地 |
-| `/workfeed` | 自定义命令（一个 md） | 未落地 |
+| checkpoint/evidence 生产者 | import 扫描 `.workfeed/checkpoints/`，boundary 与 evidence 登记入账（首见哈希为锚） | 已落地 |
+| skills 三件 + `/workfeed` 命令 | Agent Skills 格式 | 已落地 |
 
-## 设计要点（规划中的行为契约）
+## Usage
+
+库形态（CLI 封装待做）：
+
+```js
+import { importTrace } from "freehand-workfeed/src/import.ts";
+
+// 仅 trace
+importTrace({ sessionRoot: "<sid>", freehandHome: "~/.freehand", outPath: "workfeed.jsonl" });
+
+// 含边界契约（模型自维护的 checkpoints + evidence）
+importTrace({ sessionRoot: "<sid>", freehandHome: "~/.freehand", outPath: "workfeed.jsonl", projectRoot: "." });
+```
+
+import 幂等——同一账重跑只补新增行。`skills/` 下为标准 Agent Skills 文件：拷入 `~/.freehand/skills/`（或项目 `.agents/skills/`）即可被 FreeHand 告知；`commands/workfeed.md` 拷入 `~/.freehand/commands/` 即为 `/workfeed` 命令。
+
+## 设计要点（行为契约）
 
 - checkpoint 追加式文件（`.workfeed/checkpoints/cp-NNN.json`，修订＝新文件 + `supersedes`），框架零推断、缺失如实保留
 - 证据包哈希锚定：信任锚在本件追加式 JSONL 账上，不在模型可改的 checkpoint 里

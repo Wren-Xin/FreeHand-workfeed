@@ -1,0 +1,116 @@
+/**
+ * checkpoints — the boundary-contract producer side of import.
+ *
+ * Reads the model-maintained checkpoint directory (append-only files under
+ * `<projectRoot>/.workfeed/checkpoints/`) and the evidence files it references,
+ * and emits journal lines:
+ *   boundary     — one per checkpoint file (id, claim, supersedes, task, basis)
+ *   evidence_reg — one per referenced evidence file, with the content hash computed
+ *                  by import at registration time. The FIRST registration is the
+ *                  anchor; later re-imports keep the first-seen key (idempotency),
+ *                  so the journal — not the model-editable checkpoint file — is
+ *                  what later integrity checks compare against.
+ *
+ * Everything read here is untrusted input (FreeHand treats repo content as such):
+ * files that fail to parse are reported, never guessed at, never rewritten.
+ */
+
+import { createHash } from "node:crypto";
+import { existsSync, readFileSync, readdirSync } from "node:fs";
+import { join, resolve } from "node:path";
+
+export interface CheckpointDirOptions {
+  projectRoot: string; // directory containing .workfeed/
+  sid: string;
+  pid: number;
+}
+
+export interface CheckpointScan {
+  boundaryLines: { obj: Record<string, unknown>; key: string }[];
+  evidenceLines: { obj: Record<string, unknown>; key: string }[];
+  badFiles: { file: string; reason: string }[];
+  missingEvidence: { cpId: string; path: string }[];
+  checkedpointsDirUsed: string;
+}
+
+export interface CheckpointFile {
+  v?: number;
+  id?: string;
+  task?: number;
+  claim?: string;
+  basis?: unknown;
+  supersedes?: unknown;
+  evidence?: { path?: unknown }[];
+  ts?: string;
+  [k: string]: unknown;
+}
+
+export function checkpointDirOf(projectRoot: string): string {
+  return join(resolve(projectRoot), ".workfeed", "checkpoints");
+}
+
+export function scanCheckpoints(opts: CheckpointDirOptions): CheckpointScan {
+  const dir = checkpointDirOf(opts.projectRoot);
+  const scan: CheckpointScan = {
+    boundaryLines: [],
+    evidenceLines: [],
+    badFiles: [],
+    missingEvidence: [],
+    checkedpointsDirUsed: dir,
+  };
+  if (!existsSync(dir)) return scan;
+
+  const files = readdirSync(dir).filter((f) => f.endsWith(".json")).sort();
+  for (const file of files) {
+    const abs = join(dir, file);
+    let cp: CheckpointFile;
+    try {
+      cp = JSON.parse(readFileSync(abs, "utf8")) as CheckpointFile;
+    } catch (err) {
+      scan.badFiles.push({ file, reason: `unparseable JSON: ${(err as Error).message}` });
+      continue;
+    }
+    if (typeof cp.id !== "string" || !cp.id) {
+      scan.badFiles.push({ file, reason: "missing id" });
+      continue;
+    }
+    const tsSec = typeof cp.ts === "string" ? Date.parse(cp.ts) / 1000 : 0;
+    const ts = Number.isFinite(tsSec) ? Math.round(tsSec * 1000) : 0;
+    const task = typeof cp.task === "number" ? cp.task : 0;
+    scan.boundaryLines.push({
+      obj: {
+        v: 4, ts, sid: opts.sid, task, pid: opts.pid, t: "boundary",
+        cpId: cp.id,
+        claim: typeof cp.claim === "string" ? cp.claim : undefined,
+        supersedes: Array.isArray(cp.supersedes) ? cp.supersedes.filter((s): s is string => typeof s === "string") : [],
+        basis: Array.isArray(cp.basis) ? cp.basis.filter((b): b is string => typeof b === "string") : [],
+        source: file,
+      },
+      key: `boundary:${cp.id}`,
+    });
+
+    if (Array.isArray(cp.evidence)) {
+      for (const ev of cp.evidence) {
+        const rel = typeof ev?.path === "string" ? ev.path : undefined;
+        if (!rel) {
+          scan.badFiles.push({ file, reason: "evidence entry missing path" });
+          continue;
+        }
+        const absEv = resolve(opts.projectRoot, rel);
+        if (!existsSync(absEv)) {
+          scan.missingEvidence.push({ cpId: cp.id, path: rel });
+          continue;
+        }
+        const sha256 = createHash("sha256").update(readFileSync(absEv)).digest("hex");
+        scan.evidenceLines.push({
+          obj: {
+            v: 4, ts, sid: opts.sid, task, pid: opts.pid, t: "evidence_reg",
+            cpId: cp.id, path: rel, sha256, source: file,
+          },
+          key: `evidence_reg:${cp.id}:${rel}`,
+        });
+      }
+    }
+  }
+  return scan;
+}

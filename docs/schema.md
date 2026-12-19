@@ -1,6 +1,6 @@
 # FreeHand-workfeed wire protocol (v4)
 
-Status: `schemaVersion = 4` — see [../schemas/workfeed-event-v4.schema.json](../schemas/workfeed-event-v4.schema.json). Versioning follows the three-axis policy (wire / package / source) inherited from pi-workfeed.
+Status: `schemaVersion = 4` — see [../schemas/workfeed-event-v4.schema.json](../schemas/workfeed-event-v4.schema.json). Versioning follows a three-axis policy (wire / package / source): the wire version changes only when line syntax breaks, independently of package releases and source commits.
 
 ## What this protocol is
 
@@ -15,10 +15,11 @@ Derived digests are computed from the journal by replay, never accumulated in me
 | model call | `call` | CallTrace request/response rows |
 | context edit | `ctx_edit` | CallTrace edit rows (counts only; hashes stay in the trace) |
 | unparsed record | `note` | any other valid trace row, raw preserved |
-| task boundary / evidence | `boundary` / `evidence_reg` | reserved (planned) |
+| task boundary / evidence | `boundary` / `evidence_reg` | model-maintained `.workfeed/checkpoints/` files, registered by import (first-seen evidence hash = integrity anchor) |
 
-pi-workfeed's `turn`/`tool`/`todo` semantics are **not** reused for these: the two journals
-may be joined at the digest level, but event types are never mapped across semantics.
+Event types are four-way separated on purpose: context, model calls, unparsed records, and
+boundary claims never share a type. Consumers may correlate them (e.g. retries between two
+boundaries) but must never merge their semantics.
 
 ## Envelope
 
@@ -43,7 +44,8 @@ import against the same journal skips calls already present (matched by `key`).
 
 - `usage` is the provider's per-call object, passed through verbatim — not normalized, not
   summed; the FreeHand meter line is a roll-up and is only a cross-check, never a source.
-- `task` attribution is 0 on all lines until the boundary contract lands. Absence is
-  recorded as absence; it is never inferred.
+- `task` is 0 on call/ctx_edit/note lines (per-call attribution is not yet defined) and may
+  carry the checkpoint's `task` field on `boundary`/`evidence_reg` lines. Absence of
+  attribution is recorded as absence; it is never inferred.
 - If FreeHand's `gc` collected a trace, import reports the missing `requests.jsonl` as an
   error — absence of a trace is not an empty journal.

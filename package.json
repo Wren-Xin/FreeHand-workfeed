@@ -23,6 +23,13 @@
     "url": "https://github.com/Wren-Xin/FreeHand-workfeed/issues"
   },
   "type": "module",
+  "files": [
+    "src",
+    "schemas",
+    "docs",
+    "skills",
+    "commands"
+  ],
   "scripts": {
     "test": "node --experimental-strip-types test/run.mjs"
   },

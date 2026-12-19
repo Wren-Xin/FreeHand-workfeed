@@ -15,6 +15,7 @@
 
 import { locateTrace } from "./trace-locator.ts";
 import { readTraceText, rebuildCallLists, responsesByCall, type RequestRec, type ResponseRec } from "./trace-reader.ts";
+import { scanCheckpoints } from "./checkpoints.ts";
 import { readFileSync, writeFileSync, existsSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
 
@@ -22,6 +23,7 @@ export interface ImportOptions {
   sessionRoot: string; // session dir or bare session id
   freehandHome?: string;
   outPath: string; // target workfeed JSONL
+  projectRoot?: string; // directory containing .workfeed/ (boundary contract producer side)
   pid?: number; // writer pid (defaults to process.pid)
 }
 
@@ -33,6 +35,10 @@ export interface ImportResult {
   corrupt: { line: number; text: string }[];
   truncatedTail: boolean;
   notes: number;
+  boundaries: number;
+  evidenceRegs: number;
+  badCheckpoints: { file: string; reason: string }[];
+  missingEvidence: { cpId: string; path: string }[];
 }
 
 const WIRE_V = 4;
@@ -129,6 +135,22 @@ export function importTrace(opts: ImportOptions): ImportResult {
     push({ ...envelope("note", ts, sid, pid), kind: n.kind, raw: n }, `note:${n.kind}:${ts}`);
   }
 
+  // boundary contract producer side — model-maintained checkpoint files are untrusted
+  // input; import registers them as journal facts (first-seen evidence hash = anchor)
+  let badCheckpoints: { file: string; reason: string }[] = [];
+  let missingEvidence: { cpId: string; path: string }[] = [];
+  let boundaries = 0;
+  let evidenceRegs = 0;
+  if (opts.projectRoot) {
+    const cps = scanCheckpoints({ projectRoot: opts.projectRoot, sid, pid });
+    for (const b of cps.boundaryLines) push(b.obj, b.key);
+    for (const e of cps.evidenceLines) push(e.obj, e.key);
+    boundaries = cps.boundaryLines.length;
+    evidenceRegs = cps.evidenceLines.length;
+    badCheckpoints = cps.badFiles;
+    missingEvidence = cps.missingEvidence;
+  }
+
   if (lines.length) {
     mkdirSync(join(opts.outPath, ".."), { recursive: true });
     writeFileSync(opts.outPath, lines.join("\n") + "\n", { flag: "a", encoding: "utf8" });
@@ -142,6 +164,10 @@ export function importTrace(opts: ImportOptions): ImportResult {
     corrupt: parsed.corrupt,
     truncatedTail: parsed.truncatedTail,
     notes: notes.length,
+    boundaries,
+    evidenceRegs,
+    badCheckpoints,
+    missingEvidence,
   };
 }
 
