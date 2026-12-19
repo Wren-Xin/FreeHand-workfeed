@@ -6,7 +6,8 @@
  * never share one event type):
  *   call      — one model-call attempt (request→response pair; retries are separate lines)
  *   ctx_edit  — one transcript edit (counts only; blob hashes stay in the trace, pointer not copy)
- *   note      — an unparsed trace record (raw line preserved; never dropped)
+ *   note      — an unparsed trace record (request/response/edit are parsed types and
+ *               never become notes; raw line preserved; never dropped)
  * Task attribution is 0 until the boundary contract lands; `item` is absent.
  *
  * Idempotency: each emitted line carries a join key that is namespaced by `sid`,
@@ -79,7 +80,10 @@ export function importTrace(opts: ImportOptions): ImportResult {
   const parsed = readTraceText(readFileSync(requestsPath, "utf8"));
   const requests = parsed.records.filter((r): r is RequestRec => (r as { kind?: string }).kind === "request");
   const responses = parsed.records.filter((r): r is ResponseRec => (r as { kind?: string }).kind === "response");
-  const notes = parsed.records.filter((r) => r.kind !== "request" && r.kind !== "response");
+  // `edit` records are parsed into ctx_edit below, so they must not also fall through
+  // to note — the four-way event-semantics split keeps context edits and unparsed
+  // records as distinct types; a note(kind:"edit") would double-count and blur that.
+  const notes = parsed.records.filter((r) => r.kind !== "request" && r.kind !== "response" && r.kind !== "edit");
   const lists = rebuildCallLists(requests);
   const byCall = responsesByCall(responses);
 

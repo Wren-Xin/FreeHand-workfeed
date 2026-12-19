@@ -88,6 +88,25 @@ export async function run() {
     } finally {
       rmSync(emptyHome, { recursive: true, force: true });
     }
+
+    // 5. an `edit` record must become ctx_edit ONLY — never also a note(kind:"edit").
+    //    Guards the four-way event-semantics split (context edit vs unparsed record).
+    const editHome = mkdtempSync(join(tmpdir(), "fhwf-edit-"));
+    try {
+      const traceDir = join(editHome, "trace", "sid-edit");
+      mkdirSync(traceDir, { recursive: true });
+      const reqLine = '{"n":1,"kind":"request","ts":1.0,"turn":0,"frame":"f","key":"i","keep":0,"add":[],"items":0,"sha":"s","bytes":1}\n';
+      const editLine = '{"kind":"edit","ts":1.5,"turn":0,"when":"mid-turn","removed":["a"],"added":["b"],"after":["b"]}\n';
+      writeFileSync(join(traceDir, "requests.jsonl"), reqLine + editLine);
+      writeFileSync(join(traceDir, "blobs.jsonl"), "");
+      const outE = join(editHome, "j.jsonl");
+      importTrace({ sessionRoot: "sid-edit", freehandHome: editHome, outPath: outE, pid: 1 });
+      const elines = readFileSync(outE, "utf8").trim().split("\n").map((l) => JSON.parse(l));
+      assert.equal(elines.filter((e) => e.t === "ctx_edit").length, 1, "one ctx_edit emitted");
+      assert.equal(elines.filter((e) => e.t === "note" && e.kind === "edit").length, 0, "edit must not be re-imported as a note");
+    } finally {
+      rmSync(editHome, { recursive: true, force: true });
+    }
   } finally {
     rmSync(home, { recursive: true, force: true });
     rmSync(dir, { recursive: true, force: true });
