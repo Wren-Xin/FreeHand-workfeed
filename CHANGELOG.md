@@ -35,6 +35,27 @@ Added:
   (standard Agent Skills format) and a `/workfeed` slash command.
 - **CI**: test workflow (Node 23/24 matrix + `npm pack` manifest check).
 
+Fixed (pre-release hardening):
+
+- **Installed CLI could not start**: the published `bin` pointed at `src/cli.ts`, which
+  Node rejects with `ERR_UNKNOWN_FILE_EXTENSION`. Added a zero-dependency build
+  (`scripts/build.mjs`, Node's `stripTypeScriptTypes`) that emits `dist/*.js` and rewrites
+  `.ts` specifiers; `bin`/`files`/`prepare` now target `dist/cli.js`. CI gained a
+  `pack-install-run` job that packs the tarball, installs it into a clean prefix on Linux
+  and runs the installed CLI end-to-end (Node matrix widened to 22/23/24).
+- **Multi-session silent data loss**: idempotency and replay aggregation keys now include
+  `sid`, so a shared journal no longer drops calls/checkpoints that reuse a call number or
+  `cpId`.
+- **Checkpoint edits were invisible**: `boundary` lines carry a `cpHash` of their semantic
+  payload and the key includes it, so editing a checkpoint under the same id appends a
+  visible revision (replay reports it as a fact) instead of being skipped.
+- **Failed calls were schema-invalid**: `call` end lines with `ok:false` now always carry
+  `status` (normalized to `"unknown"` when the provider gave none) and preserve the upstream
+  `error`. Added `test/schema-validate.test.mjs`, which validates emitted lines against the
+  real schema's required sets, consts and the `ok:false -> status` conditional.
+- **Test suites failed on Windows**: fixture paths resolved via `new URL().pathname`
+  (percent-encoded) now use `fileURLToPath`.
+
 Verified on real sessions (Ubuntu 24.04, FreeHand 0.1.6 containerized, `deepseek-flash`):
 headless session, resume continuation with `freehand trace --verify` 4/4, re-import
 idempotency, gc orphan handling, and a digest↔usage cross-check that matched the result
