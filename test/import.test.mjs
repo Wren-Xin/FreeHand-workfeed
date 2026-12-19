@@ -3,10 +3,11 @@ import assert from "node:assert/strict";
 import { readFileSync, mkdtempSync, rmSync, mkdirSync, writeFileSync, cpSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 
 export const name = "import";
 
-const FIXTURE = new URL("./fixtures/trace", import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, "$1");
+const FIXTURE = fileURLToPath(new URL("./fixtures/trace", import.meta.url));
 const SID = "20261219-130635-e4a74a";
 
 /** stage the real fixture under a temp home as <home>/trace/<sid>/, as FreeHand lays it out */

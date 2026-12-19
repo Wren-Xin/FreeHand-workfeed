@@ -1,12 +1,13 @@
 import { mkdtempSync, writeFileSync, mkdirSync, cpSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { createHash } from "node:crypto";
 import { scanCheckpoints, checkpointDirOf } from "../src/checkpoints.ts";
 import { importTrace } from "../src/import.ts";
 import { replayJournal } from "../src/replay.ts";
 
-const FIXTURE = new URL("./fixtures/trace", import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, "$1");
+const FIXTURE = fileURLToPath(new URL("./fixtures/trace", import.meta.url));
 const SID = "20261219-130635-e4a74a";
 
 export const name = "checkpoints";

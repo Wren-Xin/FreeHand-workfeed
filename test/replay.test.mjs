@@ -1,6 +1,7 @@
 import { mkdtempSync, writeFileSync, mkdirSync, readFileSync, cpSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { createHash } from "node:crypto";
 import { replayJournal } from "../src/replay.ts";
 import { renderDigest } from "../src/digest.ts";
@@ -10,7 +11,7 @@ export const name = "replay";
 export async function run() {
   const assert = (await import("node:assert/strict")).default;
 
-const FIXTURE = new URL("./fixtures/trace", import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, "$1");
+const FIXTURE = fileURLToPath(new URL("./fixtures/trace", import.meta.url));
 const SID = "20261219-130635-e4a74a";
 
 function traceHome() {
