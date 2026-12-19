@@ -1,0 +1,86 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://github.com/Wren-Xin/FreeHand-workfeed/schemas/workfeed-event-v4.schema.json",
+  "title": "FreeHand-workfeed event line (schemaVersion 4 — FreeHand native events)",
+  "description": "Wire v4 is the producer's write version of FreeHand-workfeed. It extends the pi-workfeed v3 envelope (v/ts/sid/task/item/pid) with FreeHand-native event types: `call` (one model-call attempt, from CallTrace request/response rows), `ctx_edit` (one transcript edit, counts only — blob hashes stay in the trace, pointer not copy), `note` (an unparsed trace record, raw preserved), `boundary` (task-boundary claim, reserved for the checkpoint contract — fields reserved, not yet written), `evidence_reg` (evidence file registration with sha256, reserved, not yet written). v4 does NOT reuse pi-workfeed's turn/tool/todo semantics for these: per the four-way event-semantics split, context / filesystem / tool-execution / model-call events never share a type and are only correlated, never merged. Lines emitted by import carry an additional `key` (idempotency join, call:n:phase:attempt). Frozen pi-workfeed v1/v2/v3 lines remain readable in mixed logs and are validated by their own schemas; this schema's `v` enum admits 2/3/4 for that purpose but the v1/v2/v3 branch shapes are normative in pi-workfeed's schemas. Consumers must tolerate unknown properties and treat absent properties as 'not recorded'. Failure of a model call is recorded via call.end ok:false — --json tool_end carries no isError field (verified 2026-12-19), so failure classification happens at the call level, never at tool level.",
+  "type": "object",
+  "required": ["v", "ts", "sid", "task", "t"],
+  "properties": {
+    "v": { "type": "integer", "enum": [2, 3, 4], "description": "wire schema version — 4 for FreeHand-native lines; 2/3 admitted for mixed-log validation only (normative companions: pi-workfeed schemas)" },
+    "ts": { "type": "integer", "minimum": 0, "description": "epoch milliseconds; non-decreasing within a file" },
+    "sid": { "type": "string", "minLength": 1, "description": "session id; for import this is the CallTrace directory name" },
+    "task": { "type": "integer", "minimum": 0, "description": "task index; 0 until the boundary contract assigns attribution" },
+    "item": { "type": "integer", "minimum": 1, "description": "work item id; absent on FreeHand-native lines until B2" },
+    "pid": { "type": "integer", "minimum": 1, "description": "process id that wrote the line (the importer, on v4 lines)" },
+    "t": { "type": "string", "description": "event type" },
+    "key": { "type": "string", "minLength": 1, "description": "idempotency join key (call:n:phase:attempt shape); unique within a journal" }
+  },
+  "additionalProperties": true,
+  "allOf": [
+    {
+      "if": { "properties": { "v": { "const": 4 } }, "required": ["v"] },
+      "then": { "required": ["pid", "key"] }
+    }
+  ],
+  "oneOf": [
+    {
+      "properties": {
+        "t": { "const": "call" },
+        "phase": { "enum": ["start", "end"] },
+        "n": { "type": "integer", "minimum": 1, "description": "CallTrace call number" },
+        "turn": { "type": "integer", "minimum": 0, "description": "FreeHand turn index (start lines)" },
+        "items": { "type": "integer", "minimum": 0, "description": "items in the request list (start lines)" },
+        "newItems": { "type": "integer", "minimum": 0, "description": "newly added items vs the previous call (start lines)" },
+        "bytes": { "type": "integer", "minimum": 0, "description": "exact request body size (start lines)" },
+        "attempt": { "type": "integer", "minimum": 1, "description": "response attempt index within the call (end lines)" },
+        "ok": { "type": "boolean", "description": "end lines: response accepted" },
+        "durMs": { "type": "integer", "minimum": 0, "description": "end lines: response latency_s × 1000, absent when not recorded" },
+        "status": { "description": "end lines: provider status token or HTTP status; absent when ok" },
+        "usage": { "type": "object", "description": "end lines: provider usage object verbatim (per-call truth, not the meter's roll-up)" }
+      },
+      "required": ["t", "phase", "n"],
+      "allOf": [
+        { "if": { "properties": { "phase": { "const": "end" }, "ok": { "const": false } }, "required": ["phase", "ok"] }, "then": { "required": ["status"] } }
+      ]
+    },
+    {
+      "properties": {
+        "t": { "const": "ctx_edit" },
+        "turn": { "type": "integer", "minimum": 0 },
+        "when": { "type": "string", "description": "edit timing, e.g. mid-turn" },
+        "removed": { "type": "integer", "minimum": 0, "description": "items removed (count)" },
+        "added": { "type": "integer", "minimum": 0, "description": "items written by the model (count)" },
+        "after": { "type": "integer", "minimum": 0, "description": "items in the transcript after the edit (count)" }
+      },
+      "required": ["t", "turn", "removed", "added", "after"]
+    },
+    {
+      "properties": {
+        "t": { "const": "note" },
+        "kind": { "type": "string", "description": "trace record kind, e.g. summary" },
+        "raw": { "type": "object", "description": "the original trace record, preserved verbatim (never dropped)" }
+      },
+      "required": ["t", "kind", "raw"]
+    },
+    {
+      "description": "reserved for B2/B3 — boundary contract (checkpoint claims, supersedes, model-asserted facts). Not yet written by any producer.",
+      "properties": {
+        "t": { "const": "boundary" },
+        "cpId": { "type": "string" },
+        "claim": { "type": "string" },
+        "supersedes": { "type": "array", "items": { "type": "string" } }
+      },
+      "required": ["t", "cpId"]
+    },
+    {
+      "description": "reserved for B2/B3 — evidence registration with sha256 anchoring against the journal (trust anchor is this journal, not the model-editable checkpoint file). Not yet written by any producer.",
+      "properties": {
+        "t": { "const": "evidence_reg" },
+        "cpId": { "type": "string" },
+        "path": { "type": "string" },
+        "sha256": { "type": "string" }
+      },
+      "required": ["t", "cpId", "sha256"]
+    }
+  ]
+}
