@@ -47,7 +47,10 @@ export async function run() {
     assert.equal(end1.ok, true);
     assert.equal(typeof end1.durMs, "number");
     assert.ok(end1.usage && typeof end1.usage === "object");
-    for (let i = 1; i < lines.length; i++) assert.ok(lines[i].ts >= lines[i - 1].ts, "ts must not decrease");
+    // ts is the source event time. Import emits per semantic pass and a journal may
+    // append multiple sessions, so a global non-decreasing order is NOT guaranteed and
+    // NOT asserted here — only that each line carries an integer epoch-ms timestamp.
+    for (const e of lines) assert.ok(Number.isInteger(e.ts) && e.ts >= 0, "ts present as epoch ms");
     const keys = new Set(lines.map((e) => e.key));
     assert.equal(keys.size, lines.length);
 

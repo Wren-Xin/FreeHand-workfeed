@@ -14,7 +14,7 @@ Derived digests are computed from the journal by replay, never accumulated in me
 |---|---|---|
 | model call | `call` | CallTrace request/response rows |
 | context edit | `ctx_edit` | CallTrace edit rows (counts only; hashes stay in the trace) |
-| unparsed record | `note` | any other valid trace row, raw preserved |
+| unparsed record | `note` | any other valid trace row (not request/response/edit), raw preserved |
 | task boundary / evidence | `boundary` / `evidence_reg` | model-maintained `.workfeed/checkpoints/` files, registered by import (first-seen evidence hash = integrity anchor) |
 
 Event types are four-way separated on purpose: context, model calls, unparsed records, and
@@ -23,11 +23,17 @@ boundaries) but must never merge their semantics.
 
 ## Envelope
 
-Every line: `v` (4), `ts` (epoch ms, non-decreasing), `sid` (trace dir name), `task` (0 until
+Every line: `v` (4), `ts` (epoch ms, the **source event time** — not a global sort key),
+`sid` (trace dir name), `task` (0 until
 the boundary contract assigns attribution), `pid` (importer), `t` (type), `key` (idempotency
 join, **sid-namespaced** — `call:<sid>:n:phase:attempt` shape — unique within a journal so a
 shared multi-session journal never collides two sessions that reuse a call number). The optional
 `item` (work item id, ≥1) is reserved and absent on all lines produced today.
+
+**Ordering:** `ts` preserves each event's own timestamp. Import emits per semantic pass
+(calls, then context edits, then notes, then boundaries) and a journal may append several
+sessions, so **no global non-decreasing order is guaranteed** across the file. Consumers that
+need chronological order must sort by `ts` (and `sid`) themselves.
 
 ## Line syntax
 
