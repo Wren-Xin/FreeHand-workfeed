@@ -38,12 +38,15 @@ wire version unless the journal format changed.
 4. Tag: `git tag -s v0.1.0 -m "v0.1.0"` (signed if a signing key is configured; otherwise
    `git tag v0.1.0`).
 5. Push branch and tag: `git push origin main && git push origin v0.1.0`.
-6. **[you] npm publish** with provenance:
-   ```
-   npm publish --access public --provenance
-   ```
-   Requires an `npm login` session with 2FA. Provenance links the published artifact to the
-   git commit/tag via GitHub Attestations, so consumers can verify origin.
+6. **Publish with provenance — via CI (recommended).** Pushing the `v*` tag triggers
+   `.github/workflows/publish.yml`, which runs the gate, builds, and `npm publish --access public
+   --provenance` using the GitHub OIDC token (`id-token: write`). This is the only path that
+   produces provenance — a local `npm publish` cannot mint it (no CI provider context). The
+   workflow needs either **npm Trusted Publishing** configured for this repo+workflow (no secret),
+   or an `NPM_TOKEN` repo secret. **[you]** (one-time setup on the npm/GitHub side).
+   - Fallback **[you] local publish (no provenance)**: `npm publish --access public --provenance`
+     from a logged-in `npm` session with 2FA — note `--provenance` fails locally with
+     `provider: null`; publish without it and say so in the release notes.
 7. **[you] GitHub Release**: create a release from tag `v0.1.0`, paste the CHANGELOG section as
    the body. (If the repo is protected, publish through the web UI.)
 8. Post-release verification (see below).

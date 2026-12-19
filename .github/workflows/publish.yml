@@ -1,0 +1,83 @@
+name: publish
+
+# Publish to npm with provenance on a version tag push (v*).
+# Provenance requires the GitHub OIDC token, so `id-token: write` is mandatory here —
+# this is exactly what a local `npm publish` cannot do (no CI provider context).
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Pack only, do not publish"
+        type: boolean
+        default: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write # required for npm provenance attestation
+    # Optional: point at an npm "environment" for extra protection rules.
+    # environment: npm
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # tags available for the version sanity check
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          registry-url: https://registry.npmjs.org
+
+      # Auth: either npm Trusted Publishing (OIDC, no secret — leave NPM_TOKEN unset and
+      # configure the package's trusted publisher to this repo+workflow) OR a granular
+      # access token in the NPM_TOKEN secret. Both paths still produce provenance via OIDC.
+      - name: Install (no runtime deps; build needs only Node)
+        run: npm install --no-audit --no-fund
+
+      - name: Gate — full suite
+        run: node --experimental-strip-types test/run.mjs
+
+      - name: Gate — build + pack manifest
+        run: |
+          npm run build
+          npm pack --dry-run
+
+      - name: Sanity — tag matches package version
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: |
+          set -euo pipefail
+          TAG="${GITHUB_REF_NAME#v}"
+          PKG="$(node -p "require('./package.json').version")"
+          echo "tag=v$TAG package=$PKG"
+          [ "$TAG" = "$PKG" ] || { echo "::error::tag version $TAG != package version $PKG"; exit 1; }
+
+      - name: Publish with provenance
+        if: ${{ !inputs.dry_run }}
+        run: npm publish --access public --provenance
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+
+      - name: Post-publish verification
+        if: ${{ !inputs.dry_run }}
+        run: |
+          set -euo pipefail
+          PKG="$(node -p "require('./package.json').version")"
+          for i in 1 2 3 4 5 6; do
+            if npm view "freehand-workfeed@$PKG" version >/dev/null 2>&1; then echo "live: $PKG"; break; fi
+            echo "not propagated yet, retry $i"; sleep 20
+          done
+          PREFIX="$(mktemp -d)"
+          npm install --prefix "$PREFIX" --no-audit --no-fund "freehand-workfeed@$PKG"
+          BIN="$PREFIX/node_modules/.bin/freehand-workfeed"
+          "$BIN" --version
+          "$BIN" --help >/dev/null && echo "help ok"
+          HOME_DIR="$(mktemp -d)"
+          mkdir -p "$HOME_DIR/trace/20261219-130635-e4a74a"
+          cp test/fixtures/trace/* "$HOME_DIR/trace/20261219-130635-e4a74a/"
+          "$BIN" import --session 20261219-130635-e4a74a --home "$HOME_DIR" --out j.jsonl >/dev/null
+          "$BIN" digest --journal j.jsonl | grep -q '# Workfeed digest'
+          echo "installed $PKG from registry: import + digest OK"

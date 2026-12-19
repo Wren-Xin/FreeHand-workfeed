@@ -1,5 +1,15 @@
 # Changelog
 
+## [Unreleased]
+
+Added:
+
+- **Publish workflow** (`.github/workflows/publish.yml`): on a `v*` tag push (or manual
+  dispatch) it runs the full gate, builds, and `npm publish --access public --provenance` using
+  the GitHub OIDC token (`id-token: write`) — the path that actually produces provenance, which a
+  local publish cannot. Supports npm Trusted Publishing (no secret) or an `NPM_TOKEN` secret, and
+  verifies the published version by installing it from the registry. `docs/RELEASING.md` updated.
+
 ## [0.1.0] - 2026-12-20
 
 Initial public cut. Everything below is live and covered by the test suite
