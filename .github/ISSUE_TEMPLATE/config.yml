@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: FreeHand itself
+    url: https://github.com/microsoft/FreeHand/issues
+    about: Bugs in the FreeHand harness (sessions, trace format, meter, CLI) belong upstream, not here.
+  - name: Security vulnerability
+    url: https://github.com/Wren-Xin/FreeHand-workfeed/blob/main/SECURITY.md
+    about: Report privately through the channels in this file. Never open a public issue.

@@ -1,0 +1,86 @@
+name: Bug report
+description: Something in freehand-workfeed did not behave the way the README or the digest says it should
+title: "[bug] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        The first three fields are required because most bugs here are only reproducible with
+        them: FreeHand is Alpha and its trace layout has moved between 0.1.x releases, and the
+        digest's `## anomalies` section is what tells a reader what replay actually saw.
+
+        Do not paste CallTrace bodies, journal lines or digest sections containing prompt text,
+        code, or paths you would not publish. The trace contains everything the model saw,
+        including any secrets that passed through the session.
+
+  - type: input
+    id: freehand-version
+    attributes:
+      label: FreeHand version
+      description: Output of `freehand --version` (the exact version, not "latest")
+      placeholder: 0.1.6
+    validations:
+      required: true
+
+  - type: input
+    id: node-version
+    attributes:
+      label: Node.js version
+      description: Output of `node --version`. This package requires >= 22.18.0 (native type stripping).
+      placeholder: v22.21.1
+    validations:
+      required: true
+
+  - type: textarea
+    id: anomalies
+    attributes:
+      label: "The `## anomalies` section of the digest, or the import/replay error output"
+      description: Paste the section verbatim if the digest was produced; otherwise paste the import or replay error. This is what says whether the journal was complete and what replay flagged.
+      render: markdown
+      placeholder: |
+        ## anomalies
+
+        - journal line 17 unparseable; skipped (line preserved on disk, not rewritten)
+    validations:
+      required: true
+
+  - type: dropdown
+    id: os
+    attributes:
+      label: OS
+      description: macOS is declared unverified — a report from macOS is the only way it stops being unverified.
+      options:
+        - Windows 11
+        - Ubuntu 24.04
+        - macOS (unverified in this project)
+        - other Linux
+        - other
+    validations:
+      required: true
+
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened, and what you expected
+      description: If a number looks wrong, say which number and which section of the digest. If import failed, paste the exact command line (redact paths you would not publish).
+    validations:
+      required: true
+
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: How to reproduce
+      description: "The commands in order. A reproducible shape: the freehand session type (headless `-p` / interactive / `--resume`), then the import/digest command. Do not attach the trace itself."
+    validations:
+      required: false
+
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Before filing
+      options:
+        - label: I removed prompt text, code, secrets and paths I do not want public from everything I pasted
+          required: true
+        - label: I did not attach CallTrace bodies or raw journal blobs
+          required: true
