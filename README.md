@@ -30,11 +30,11 @@ FreeHand session ── CallTrace (official: requests.jsonl + blobs.jsonl)
 
 The arrows only go one way. Import writes the journal from the trace; the digest is computed from the journal by replay, never accumulated in memory; checkpoint files are read as untrusted input and registered into the journal, never trusted directly. That is why re-importing the same trace emits nothing new, and why the digest of a journal this process never saw is still byte-identical on every rebuild.
 
-Every line carries the envelope `v · ts · sid · task · pid · t · key`; the `key` makes import idempotent (`call:5:end:2` is the same line no matter how many times you import). Here are two real lines, verbatim from a real session (session id shortened, nothing else edited):
+Every line carries the envelope `v · ts · sid · task · pid · t · key`; the `key` is sid-namespaced and makes import idempotent (`call:<sid>:5:end:2` is the same line no matter how many times you import). Here are two real lines, verbatim from a real session (session id shortened, nothing else edited):
 
 ```json
-{"v":4,"ts":1766139995000,"sid":"<sid>","task":0,"pid":4242,"t":"call","phase":"start","n":1,"turn":0,"items":4,"newItems":4,"bytes":1261,"key":"call:1:start"}
-{"v":4,"ts":1766139996500,"sid":"<sid>","task":0,"pid":4242,"t":"call","phase":"end","n":1,"attempt":1,"ok":true,"durMs":1451,"usage":{"input_tokens":736,"output_tokens":42,"total_tokens":778},"key":"call:1:end:1"}
+{"v":4,"ts":1766139995000,"sid":"<sid>","task":0,"pid":4242,"t":"call","phase":"start","n":1,"turn":0,"items":4,"newItems":4,"bytes":1261,"key":"call:<sid>:1:start"}
+{"v":4,"ts":1766139996500,"sid":"<sid>","task":0,"pid":4242,"t":"call","phase":"end","n":1,"attempt":1,"ok":true,"durMs":1451,"usage":{"input_tokens":736,"output_tokens":42,"total_tokens":778},"key":"call:<sid>:1:end:1"}
 ```
 
 - `usage` is the provider's per-call object, passed through verbatim. FreeHand's meter line is a roll-up; if the two disagree, the journal is the source.
@@ -97,7 +97,6 @@ Rules, and why they are what they are:
   3. **tamper-proof records under an external trust root** — *not implemented*. Nothing here prevents a same-permission process from rewriting history; it only makes undetected rewriting harder (append-only + first-seen + recomputation), and a sophisticated edit that also updates the journal consistently will not be caught.
   Reading the first two as the third is the one mistake this section exists to prevent.
 - **Framework makes zero inferences.** Checkpoints, claims and supersede links are model-asserted and labeled as such in the digest. Absence is recorded as absence. Three boundary facts are reported separately — checkpoint count and chains, call failures, retries — and never merged into a composite "quality" metric; whether those facts correlate with outcomes is a hypothesis for accumulated data, not a built-in score.
-- **Framework makes zero inferences.** Checkpoints, claims and supersede links are model-asserted and labeled as such in the digest. Absence is recorded as absence. Three boundary facts are reported separately — checkpoint count and chains, call failures, retries — and never merged into a composite "quality" metric; whether those facts correlate with outcomes is a hypothesis for accumulated data, not a built-in score.
 
 ## What the digest looks like
 
@@ -137,14 +136,14 @@ A CallTrace contains everything the model saw — full request and response bodi
 Reproduce the suite yourself from a git checkout:
 
 ```bash
-node --experimental-strip-types test/run.mjs     # ends with ALL SUITES PASS (12 suites)
+node --experimental-strip-types test/run.mjs     # ends with ALL SUITES PASS (6 suites)
 ```
 
 The suites run against fixtures, and a fixture can only prove the code matches our description of FreeHand's trace format. Real sessions were therefore run end to end on Ubuntu 24.04 (FreeHand 0.1.6, containerized, `deepseek-flash`): headless session, resume continuation (trace appended, `freehand trace --verify` 4/4), re-import idempotency, gc orphan handling, and a digest↔usage cross-check that matched the result event exactly. The multi-model format matrix is not yet covered — only one provider key was available.
 
 ## 中文速用
 
-- 安装：`npm i -g freehand-workfeed`（Node ≥ 23.6）。
+- 安装：`npm i -g freehand-workfeed`（Node ≥ 22.18）。
 - 三条命令：`import`（trace → 追加式 JSONL，幂等）、`digest`（模型可读摘要）、`replay`（聚合事实，JSON 输出）。`--session` 接会话 id、会话目录或 trace 目录，跑完会话或 resume 之后随时重跑。
 - 边界契约：模型在子任务边界写 `.workfeed/checkpoints/cp-NNN.json`（修订＝新文件 + `supersedes`），证据文件放 `evidence/` 并在 checkpoint 里登记路径；import 首次登记即算哈希入账，事后复算，对不上记 `evidence mismatch`（事实陈述，不是判决）。**注意**：账本与模型同属一个用户权限边界——本件提供的是「首见哈希 + 事后对账」的**发现能力**，不是防篡改；外部信任根（独立权限主体或外部签名）尚未实现，不要把前者误当后者。
 - 三个 skills 拷进 `~/.freehand/skills/`，`commands/workfeed.md` 拷进 `~/.freehand/commands/` 即得 `/workfeed` 命令；FreeHand 只告知不注入，用不用模型自己定。

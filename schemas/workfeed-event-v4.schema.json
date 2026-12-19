@@ -2,7 +2,7 @@
   "$schema": "http://json-schema.org/draft-07/schema#",
   "$id": "https://github.com/Wren-Xin/FreeHand-workfeed/schemas/workfeed-event-v4.schema.json",
   "title": "FreeHand-workfeed event line (schemaVersion 4 — FreeHand native events)",
-  "description": "Wire v4 is the producer's write version of FreeHand-workfeed. It extends the pi-workfeed v3 envelope (v/ts/sid/task/item/pid) with FreeHand-native event types: `call` (one model-call attempt, from CallTrace request/response rows), `ctx_edit` (one transcript edit, counts only — blob hashes stay in the trace, pointer not copy), `note` (an unparsed trace record — request/response/edit are parsed types and never become notes — raw preserved), `boundary` (task-boundary claim, reserved for the checkpoint contract — fields reserved, not yet written), `evidence_reg` (evidence file registration with sha256, reserved, not yet written). v4 does NOT reuse pi-workfeed's turn/tool/todo semantics for these: per the four-way event-semantics split, context / filesystem / tool-execution / model-call events never share a type and are only correlated, never merged. Lines emitted by import carry an additional `key` (idempotency join, call:n:phase:attempt). Frozen pi-workfeed v1/v2/v3 lines remain readable in mixed logs and are validated by their own schemas; this schema's `v` enum admits 2/3/4 for that purpose but the v1/v2/v3 branch shapes are normative in pi-workfeed's schemas. Consumers must tolerate unknown properties and treat absent properties as 'not recorded'. Failure of a model call is recorded via call.end ok:false — --json tool_end carries no isError field (verified 2026-12-19), so failure classification happens at the call level, never at tool level.",
+  "description": "Wire v4 is the producer's write version of FreeHand-workfeed. It extends the pi-workfeed v3 envelope (v/ts/sid/task/item/pid) with FreeHand-native event types: `call` (one model-call attempt, from CallTrace request/response rows), `ctx_edit` (one transcript edit, counts only — blob hashes stay in the trace, pointer not copy), `note` (an unparsed trace record — request/response/edit are parsed types and never become notes — raw preserved), `boundary` (task-boundary claim, written by import from model-maintained checkpoint files — carries cpId, cpHash, claim, supersedes, basis, evidence), `evidence_reg` (evidence file registration with sha256, written by import at first registration). v4 does NOT reuse pi-workfeed's turn/tool/todo semantics for these: per the four-way event-semantics split, context / filesystem / tool-execution / model-call events never share a type and are only correlated, never merged. Lines emitted by import carry an additional `key` (idempotency join, call:n:phase:attempt). Frozen pi-workfeed v1/v2/v3 lines remain readable in mixed logs and are validated by their own schemas; this schema's `v` enum admits 2/3/4 for that purpose but the v1/v2/v3 branch shapes are normative in pi-workfeed's schemas. Consumers must tolerate unknown properties and treat absent properties as 'not recorded'. Failure of a model call is recorded via call.end ok:false — --json tool_end carries no isError field (verified 2026-12-19), so failure classification happens at the call level, never at tool level.",
   "type": "object",
   "required": ["v", "ts", "sid", "task", "t"],
   "properties": {
@@ -64,7 +64,7 @@
       "required": ["t", "kind", "raw"]
     },
     {
-      "description": "reserved for the boundary contract (checkpoint claims, supersedes, model-asserted facts). cpHash is a short content hash of the semantic payload; the idempotency key includes it so editing a checkpoint under the same id appends a revision line instead of being skipped.",
+      "description": "written by import from model-maintained checkpoint files (checkpoint claims, supersedes, model-asserted facts). cpHash is a content hash over claim/basis/supersedes/task/evidence; the idempotency key includes it so editing a checkpoint (or its evidence references) under the same id appends a revision line instead of being skipped.",
       "properties": {
         "t": { "const": "boundary" },
         "cpId": { "type": "string" },
@@ -76,7 +76,7 @@
       "required": ["t", "cpId"]
     },
     {
-      "description": "reserved for evidence registration with sha256 anchoring against the journal (trust anchor is this journal, not the model-editable checkpoint file). Not yet written by any producer.",
+      "description": "evidence registration with sha256, anchored against the journal (trust anchor is this journal, not the model-editable checkpoint file). Written by import at first registration.",
       "properties": {
         "t": { "const": "evidence_reg" },
         "cpId": { "type": "string" },

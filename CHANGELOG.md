@@ -3,7 +3,7 @@
 ## [0.1.0] - unreleased
 
 Initial public cut. Everything below is live and covered by the test suite
-(`node --experimental-strip-types test/run.mjs`, 12 suites).
+(`node --experimental-strip-types test/run.mjs`, 6 suites).
 
 Added:
 

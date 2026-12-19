@@ -13,6 +13,9 @@ export const name = "schema-validate";
 // status conditional). It reads schemas/workfeed-event-v4.schema.json directly, so if
 // the schema's constraints change the test follows them — this is what the old
 // schema-docs test never did (it only checked doc/schema string agreement).
+// NOTE: this enforces the schema SUBSET the producer relies on (required sets, consts, the
+// v==4 and ok:false conditionals, basic types) — not full JSON-Schema draft-07 semantics. A
+// complete validator such as Ajv can replace it later without touching the assertions below.
 const schema = JSON.parse(readFileSync(new URL("../schemas/workfeed-event-v4.schema.json", import.meta.url), "utf8"));
 
 function branchFor(t) {
