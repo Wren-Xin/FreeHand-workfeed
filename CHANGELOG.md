@@ -72,6 +72,11 @@ Fixed (pre-release hardening):
   `ts`, which does not hold — import emits per semantic pass (calls, edits, notes, boundaries)
   and a journal may append several sessions. The guarantee is relaxed to "preserve the source
   event time; no global ordering" (sort by `ts`/`sid` if a chronological view is needed).
+- **Deleting/replacing a checkpoint's evidence references was invisible**: `cpHash` covered
+  claim/basis/supersedes/task but not the evidence list, so removing a reference left the same
+  key and the re-import was skipped (the stale `evidence_reg` line stayed, no revision). The
+  normalized evidence reference set is now part of `cpHash` and recorded on the boundary line,
+  with add / replace / remove regression tests.
 
 Verified on real sessions (Ubuntu 24.04, FreeHand 0.1.6 containerized, `deepseek-flash`):
 headless session, resume continuation with `freehand trace --verify` 4/4, re-import
