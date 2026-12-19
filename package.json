@@ -1,7 +1,6 @@
 {
   "name": "freehand-workfeed",
   "version": "0.0.0",
-  "private": true,
   "description": "Evidence and feedback for FreeHand (microsoft/FreeHand) sessions: CallTrace replay into append-only JSONL journals, model-readable digests, boundary observations, and evidence anchoring. Evidence layer, not a log layer.",
   "keywords": [
     "freehand",
