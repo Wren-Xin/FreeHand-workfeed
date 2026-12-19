@@ -92,21 +92,28 @@ if (cmd === "-v" || cmd === "--version" || cmd === "version") {
 
 const rest = argv.slice(1);
 
-if (cmd === "import") {
-  const o = parseOptions(rest, ["--session", "--home", "--out", "--project"], ["--session", "--out"]);
-  const r = importTrace({
-    sessionRoot: o.get("--session")!,
-    freehandHome: o.get("--home"),
-    outPath: o.get("--out")!,
-    projectRoot: o.get("--project"),
-  });
-  console.log(JSON.stringify(r, null, 2));
-} else if (cmd === "replay") {
-  const o = parseOptions(rest, ["--journal", "--evidence-root"], ["--journal"]);
-  console.log(JSON.stringify(replayJournal(o.get("--journal")!, { evidenceRoot: o.get("--evidence-root") }), null, 2));
-} else if (cmd === "digest") {
-  const o = parseOptions(rest, ["--journal", "--evidence-root", "--title"], ["--journal"]);
-  process.stdout.write(renderDigest({ journalPath: o.get("--journal")!, evidenceRoot: o.get("--evidence-root"), title: o.get("--title") }));
-} else {
-  fail(`unknown command: ${cmd}`);
+// Runtime errors (missing trace, unreadable journal, …) surface as a one-line message
+// and exit 1, not a Node stack trace. Argument/usage errors keep exit 2 via fail().
+try {
+  if (cmd === "import") {
+    const o = parseOptions(rest, ["--session", "--home", "--out", "--project"], ["--session", "--out"]);
+    const r = importTrace({
+      sessionRoot: o.get("--session")!,
+      freehandHome: o.get("--home"),
+      outPath: o.get("--out")!,
+      projectRoot: o.get("--project"),
+    });
+    console.log(JSON.stringify(r, null, 2));
+  } else if (cmd === "replay") {
+    const o = parseOptions(rest, ["--journal", "--evidence-root"], ["--journal"]);
+    console.log(JSON.stringify(replayJournal(o.get("--journal")!, { evidenceRoot: o.get("--evidence-root") }), null, 2));
+  } else if (cmd === "digest") {
+    const o = parseOptions(rest, ["--journal", "--evidence-root", "--title"], ["--journal"]);
+    process.stdout.write(renderDigest({ journalPath: o.get("--journal")!, evidenceRoot: o.get("--evidence-root"), title: o.get("--title") }));
+  } else {
+    fail(`unknown command: ${cmd}`);
+  }
+} catch (err) {
+  console.error(`freehand-workfeed: ${(err as Error)?.message ?? err}`);
+  process.exit(1);
 }
