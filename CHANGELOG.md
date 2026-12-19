@@ -1,6 +1,6 @@
 # Changelog
 
-## [0.1.0] - unreleased
+## [0.1.0] - 2026-12-20
 
 Initial public cut. Everything below is live and covered by the test suite
 (`node --experimental-strip-types test/run.mjs`, 6 suites).
