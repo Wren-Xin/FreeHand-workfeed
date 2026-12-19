@@ -4,7 +4,11 @@
  * Reads the model-maintained checkpoint directory (append-only files under
  * `<projectRoot>/.workfeed/checkpoints/`) and the evidence files it references,
  * and emits journal lines:
- *   boundary     — one per checkpoint file (id, claim, supersedes, task, basis)
+ *   boundary     — one per checkpoint file (id, cpHash, claim, supersedes, task,
+ *                  basis). The key is namespaced by sid AND the content hash, so
+ *                  editing claim/basis/supersedes/task under the same id appends a
+ *                  revision line instead of being skipped — a modified checkpoint is
+ *                  visible in the journal. An unchanged re-import stays idempotent.
  *   evidence_reg — one per referenced evidence file, with the content hash computed
  *                  by import at registration time. The FIRST registration is the
  *                  anchor; later re-imports keep the first-seen key (idempotency),
@@ -77,16 +81,27 @@ export function scanCheckpoints(opts: CheckpointDirOptions): CheckpointScan {
     const tsSec = typeof cp.ts === "string" ? Date.parse(cp.ts) / 1000 : 0;
     const ts = Number.isFinite(tsSec) ? Math.round(tsSec * 1000) : 0;
     const task = typeof cp.task === "number" ? cp.task : 0;
+    const claim = typeof cp.claim === "string" ? cp.claim : undefined;
+    const supersedes = Array.isArray(cp.supersedes) ? cp.supersedes.filter((s): s is string => typeof s === "string") : [];
+    const basis = Array.isArray(cp.basis) ? cp.basis.filter((b): b is string => typeof b === "string") : [];
+    // Content hash over the semantic payload (not the file name / ts), so a model
+    // editing claim/basis/supersedes/task under the same id produces a DIFFERENT
+    // key. Re-import then appends a revision line instead of silently skipping it.
+    const cpHash = createHash("sha256")
+      .update(JSON.stringify({ claim: claim ?? null, basis, supersedes, task }))
+      .digest("hex")
+      .slice(0, 16);
     scan.boundaryLines.push({
       obj: {
         v: 4, ts, sid: opts.sid, task, pid: opts.pid, t: "boundary",
         cpId: cp.id,
-        claim: typeof cp.claim === "string" ? cp.claim : undefined,
-        supersedes: Array.isArray(cp.supersedes) ? cp.supersedes.filter((s): s is string => typeof s === "string") : [],
-        basis: Array.isArray(cp.basis) ? cp.basis.filter((b): b is string => typeof b === "string") : [],
+        cpHash,
+        claim,
+        supersedes,
+        basis,
         source: file,
       },
-      key: `boundary:${cp.id}`,
+      key: `boundary:${opts.sid}:${cp.id}:${cpHash}`,
     });
 
     if (Array.isArray(cp.evidence)) {
@@ -107,7 +122,7 @@ export function scanCheckpoints(opts: CheckpointDirOptions): CheckpointScan {
             v: 4, ts, sid: opts.sid, task, pid: opts.pid, t: "evidence_reg",
             cpId: cp.id, path: rel, sha256, source: file,
           },
-          key: `evidence_reg:${cp.id}:${rel}`,
+          key: `evidence_reg:${opts.sid}:${cp.id}:${rel}`,
         });
       }
     }

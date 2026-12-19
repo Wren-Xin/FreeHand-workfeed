@@ -9,8 +9,10 @@
  *   note      — an unparsed trace record (raw line preserved; never dropped)
  * Task attribution is 0 until the boundary contract lands; `item` is absent.
  *
- * Idempotency: each emitted line carries `call` join keys; re-importing the same
- * session skips calls already present in the target journal.
+ * Idempotency: each emitted line carries a join key that is namespaced by `sid`,
+ * so a shared multi-session journal never collides two sessions that happen to
+ * reuse the same call number / checkpoint id; re-importing the same session skips
+ * lines already present in the target journal.
  */
 
 import { locateTrace } from "./trace-locator.ts";
@@ -47,7 +49,7 @@ function envelope(t: string, tsSec: number, sid: string, pid: number, task = 0):
   return { v: WIRE_V, ts: Math.round(tsSec * 1000), sid, task, pid, t };
 }
 
-/** keys already present in the journal — call:n:attempt */
+/** keys already present in the journal — sid-namespaced, e.g. call:<sid>:n:attempt */
 function existingKeys(journalPath: string): Set<string> {
   const keys = new Set<string>();
   if (!existsSync(journalPath)) return keys;
@@ -100,21 +102,27 @@ export function importTrace(opts: ImportOptions): ImportResult {
   for (const req of requests) {
     // call start
     push({ ...envelope("call", req.ts, sid, pid), phase: "start", n: req.n, turn: req.turn, items: req.items, newItems: req.add.length, bytes: req.bytes },
-      `call:${req.n}:start`);
-    // responses (attempts) — each is its own end line; ok=false carries status/error presence only
+      `call:${sid}:${req.n}:start`);
+    // responses (attempts) — each is its own end line. A failure (ok:false) must be
+    // schema-valid: the wire requires `status` on ok:false, so when the provider gave
+    // none we normalize it to "unknown"; the upstream `error` string is preserved verbatim.
     const outs = byCall.get(req.n) ?? [];
     outs.forEach((res, idx) => {
       const usage = (res.usage ?? {}) as Record<string, unknown>;
+      const ok = res.ok === true;
+      const hasStatus = typeof res.status === "string" || typeof res.status === "number";
+      const status = hasStatus ? res.status : ok ? undefined : "unknown";
       push({
         ...envelope("call", res.ts, sid, pid),
         phase: "end",
         n: req.n,
         attempt: idx + 1,
-        ok: res.ok === true,
+        ok,
         durMs: typeof (res as { latency_s?: unknown }).latency_s === "number" ? Math.round((res as { latency_s: number }).latency_s * 1000) : undefined,
-        status: typeof res.status === "string" || typeof res.status === "number" ? res.status : undefined,
+        status,
+        error: typeof res.error === "string" ? res.error : undefined,
         usage: Object.keys(usage).length ? usage : undefined,
-      }, `call:${req.n}:end:${idx + 1}`);
+      }, `call:${sid}:${req.n}:end:${idx + 1}`);
     });
     if (outs.length === 0) {
       // request with no recorded outcome (crash/cut short): start exists, end absent — data quality handles it
@@ -126,13 +134,13 @@ export function importTrace(opts: ImportOptions): ImportResult {
     if ((rec as { kind?: string }).kind !== "edit") continue;
     const e = rec as { ts: number; turn: number; when: string; removed: string[]; added: string[]; after: string[] };
     push({ ...envelope("ctx_edit", e.ts, sid, pid), turn: e.turn, when: e.when, removed: e.removed.length, added: e.added.length, after: e.after.length },
-      `ctx_edit:${e.ts}:${e.turn}:${e.when}:${e.removed.length}:${e.added.length}`);
+      `ctx_edit:${sid}:${e.ts}:${e.turn}:${e.when}:${e.removed.length}:${e.added.length}`);
   }
 
   // unparsed-but-valid records (summaries etc.) — raw preserved
   for (const n of notes) {
     const ts = typeof (n as { ts?: number }).ts === "number" ? (n as { ts: number }).ts : 0;
-    push({ ...envelope("note", ts, sid, pid), kind: n.kind, raw: n }, `note:${n.kind}:${ts}`);
+    push({ ...envelope("note", ts, sid, pid), kind: n.kind, raw: n },       `note:${sid}:${n.kind}:${ts}`);
   }
 
   // boundary contract producer side — model-maintained checkpoint files are untrusted

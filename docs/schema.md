@@ -25,8 +25,9 @@ boundaries) but must never merge their semantics.
 
 Every line: `v` (4), `ts` (epoch ms, non-decreasing), `sid` (trace dir name), `task` (0 until
 the boundary contract assigns attribution), `pid` (importer), `t` (type), `key` (idempotency
-join, `call:n:phase:attempt` shape — unique within a journal). The optional `item` (work item
-id, ≥1) is reserved and absent on all lines produced today.
+join, **sid-namespaced** — `call:<sid>:n:phase:attempt` shape — unique within a journal so a
+shared multi-session journal never collides two sessions that reuse a call number). The optional
+`item` (work item id, ≥1) is reserved and absent on all lines produced today.
 
 ## Line syntax
 
@@ -40,6 +41,11 @@ import against the same journal skips calls already present (matched by `key`).
 - unknown trace record kinds become `note` lines with the raw record — never discarded;
 - failure of a model call is `call` end with `ok:false`; `--json tool_end` carries no
   `isError` field (verified 2026-12-19), so failure classification lives at the call level.
+  On `ok:false` the line always carries `status` (normalized to `"unknown"` when the provider
+  gave none) so it stays schema-valid, and preserves the upstream `error` string verbatim when present;
+- a checkpoint edited under the same `cpId` is **visible**: the boundary line carries a `cpHash`
+  of its semantic payload and the idempotency key includes it, so re-import appends a revision
+  line rather than skipping the change (replay reports it as a fact, not a verdict).
 
 ## Known boundaries
 

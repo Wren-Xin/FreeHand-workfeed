@@ -56,6 +56,10 @@ export function renderDigest(opts: DigestOptions): string {
     out.push(`- checkpoints: ${r.boundaries.count}`);
     const superseded = r.boundaries.chains.flatMap((c) => c.supersedes.map((s) => ({ from: s, to: c.cpId })));
     if (superseded.length) for (const s of superseded) out.push(`- supersedes: ${s.from} → ${s.to}`);
+    if (r.boundaries.revisions.length) {
+      out.push(`- edited checkpoints (same cpId, multiple content hashes — visible revisions, fact not verdict):`);
+      for (const rv of r.boundaries.revisions) out.push(`  - cp=${rv.cpId} sid=${rv.sid} versions=${rv.versions}`);
+    }
     out.push("");
   }
 

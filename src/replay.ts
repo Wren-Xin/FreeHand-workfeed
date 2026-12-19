@@ -33,7 +33,8 @@ export interface ReplayResult {
   notes: { count: number; kinds: Record<string, number> };
   boundaries: {
     count: number;
-    chains: { cpId: string; supersedes: string[]; claim?: string }[];
+    chains: { cpId: string; supersedes: string[]; claim?: string; cpHash?: string }[];
+    revisions: { sid: string; cpId: string; versions: number; hashes: string[] }[];
   };
   evidence: {
     registered: number;
@@ -62,6 +63,7 @@ interface JournalLine {
   added?: number;
   // boundary
   cpId?: string;
+  cpHash?: string;
   claim?: string;
   supersedes?: string[];
   // evidence_reg
@@ -121,16 +123,18 @@ export function replayJournal(journalPath: string, opts?: { evidenceRoot?: strin
   const starts = lines.filter((l) => l.t === "call" && l.phase === "start");
   const ends = lines.filter((l) => l.t === "call" && l.phase === "end");
   const okEnds = ends.filter((l) => l.ok === true);
-  // retries: attempts beyond the first within the same call
-  const attemptCount = new Map<number, number>();
+  // retries: attempts beyond the first within the same call — scoped by sid so two
+  // sessions that reuse the same call number never merge into one counter.
+  const attemptCount = new Map<string, number>();
   for (const e of ends) {
     if (typeof e.n !== "number" || typeof e.attempt !== "number") continue;
-    attemptCount.set(e.n, Math.max(attemptCount.get(e.n) ?? 0, e.attempt));
+    const k = `${e.sid}:${e.n}`;
+    attemptCount.set(k, Math.max(attemptCount.get(k) ?? 0, e.attempt));
   }
   let retries = 0;
   for (const [, a] of attemptCount) if (a > 1) retries++;
-  const endCalls = new Set(ends.map((l) => l.n));
-  const openCalls = starts.filter((l) => !endCalls.has(l.n)).length;
+  const endCalls = new Set(ends.map((l) => `${l.sid}:${l.n}`));
+  const openCalls = starts.filter((l) => !endCalls.has(`${l.sid}:${l.n}`)).length;
 
   const edits = lines.filter((l) => l.t === "ctx_edit");
   const notes = lines.filter((l) => l.t === "note");
@@ -140,13 +144,28 @@ export function replayJournal(journalPath: string, opts?: { evidenceRoot?: strin
     noteKinds[k] = (noteKinds[k] ?? 0) + 1;
   }
 
-  // boundary facts — model-asserted; the framework does not verify claims
+  // boundary facts — model-asserted; the framework does not verify claims.
+  // A cpId carrying more than one distinct cpHash means the checkpoint was edited
+  // under the same id across imports: visible as a revision fact, not a verdict.
   const boundaryLines = lines.filter((l) => l.t === "boundary");
   const chains = boundaryLines.map((l) => ({
     cpId: String(l.cpId ?? ""),
     supersedes: Array.isArray(l.supersedes) ? l.supersedes.map(String) : [],
     claim: typeof l.claim === "string" ? l.claim : undefined,
+    ...(typeof l.cpHash === "string" ? { cpHash: l.cpHash } : {}),
   }));
+  const byCp = new Map<string, { sid: string; cpId: string; hashes: Set<string> }>();
+  for (const l of boundaryLines) {
+    const k = `${l.sid}:${l.cpId ?? ""}`;
+    const cur = byCp.get(k) ?? { sid: String(l.sid), cpId: String(l.cpId ?? ""), hashes: new Set<string>() };
+    if (typeof l.cpHash === "string") cur.hashes.add(l.cpHash);
+    byCp.set(k, cur);
+  }
+  const revisions: ReplayResult["boundaries"]["revisions"] = [];
+  for (const [, v] of byCp) {
+    if (v.hashes.size > 1) revisions.push({ sid: v.sid, cpId: v.cpId, versions: v.hashes.size, hashes: [...v.hashes].sort() });
+  }
+  if (revisions.length) anomalies.push(`checkpoint revision: ${revisions.length} cpId(s) edited under the same id across imports (fact, not verdict)`);
 
   // evidence integrity — first-seen registration is the anchor (the journal,
   // not the model-editable checkpoint file). Recompute current file hash.
@@ -154,7 +173,7 @@ export function replayJournal(journalPath: string, opts?: { evidenceRoot?: strin
   const evidenceLines = lines.filter((l) => l.t === "evidence_reg");
   const firstSeen = new Map<string, JournalLine>();
   for (const e of evidenceLines) {
-    const k = `${e.cpId ?? ""}:${e.path ?? ""}`;
+    const k = `${e.sid}:${e.cpId ?? ""}:${e.path ?? ""}`;
     if (!firstSeen.has(k)) firstSeen.set(k, e);
   }
   const mismatches: ReplayResult["evidence"]["mismatches"] = [];
@@ -188,7 +207,7 @@ export function replayJournal(journalPath: string, opts?: { evidenceRoot?: strin
       addedTotal: edits.reduce((a, l) => a + (typeof l.added === "number" ? l.added : 0), 0),
     },
     notes: { count: notes.length, kinds: noteKinds },
-    boundaries: { count: boundaryLines.length, chains },
+    boundaries: { count: boundaryLines.length, chains, revisions },
     evidence: { registered: firstSeen.size, mismatches, missingFiles },
     anomalies,
     corruptJournalLines: corruptRef.n,

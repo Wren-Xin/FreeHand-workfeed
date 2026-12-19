@@ -13,7 +13,7 @@
     "item": { "type": "integer", "minimum": 1, "description": "work item id; absent on FreeHand-native lines until the boundary contract lands" },
     "pid": { "type": "integer", "minimum": 1, "description": "process id that wrote the line (the importer, on v4 lines)" },
     "t": { "type": "string", "description": "event type" },
-    "key": { "type": "string", "minLength": 1, "description": "idempotency join key (call:n:phase:attempt shape); unique within a journal" }
+    "key": { "type": "string", "minLength": 1, "description": "sid-namespaced idempotency join key (call:<sid>:n:phase:attempt shape); unique within a journal" }
   },
   "additionalProperties": true,
   "allOf": [
@@ -35,7 +35,8 @@
         "attempt": { "type": "integer", "minimum": 1, "description": "response attempt index within the call (end lines)" },
         "ok": { "type": "boolean", "description": "end lines: response accepted" },
         "durMs": { "type": "integer", "minimum": 0, "description": "end lines: response latency_s × 1000, absent when not recorded" },
-        "status": { "description": "end lines: provider status token or HTTP status; absent when ok" },
+        "status": { "description": "end lines: provider status token or HTTP status; always present on ok:false (normalized to \"unknown\" when the provider gave none), absent when ok" },
+        "error": { "type": "string", "description": "end lines: upstream error string, preserved verbatim when present" },
         "usage": { "type": "object", "description": "end lines: provider usage object verbatim (per-call truth, not the meter's roll-up)" }
       },
       "required": ["t", "phase", "n"],
@@ -63,10 +64,11 @@
       "required": ["t", "kind", "raw"]
     },
     {
-      "description": "reserved for the boundary contract (checkpoint claims, supersedes, model-asserted facts). Not yet written by any producer.",
+      "description": "reserved for the boundary contract (checkpoint claims, supersedes, model-asserted facts). cpHash is a short content hash of the semantic payload; the idempotency key includes it so editing a checkpoint under the same id appends a revision line instead of being skipped.",
       "properties": {
         "t": { "const": "boundary" },
         "cpId": { "type": "string" },
+        "cpHash": { "type": "string", "description": "content hash of claim/basis/supersedes/task; changes when the checkpoint is edited" },
         "claim": { "type": "string" },
         "supersedes": { "type": "array", "items": { "type": "string" } }
       },
