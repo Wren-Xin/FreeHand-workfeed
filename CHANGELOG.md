@@ -31,9 +31,18 @@ Added:
   model shares the journal's permission boundary, and no external trust root is claimed.
 - **CLI** (`src/cli.ts`): `import`, `replay`, `digest`. Node >= 22.18.0 (native type
   stripping; verified on 22.21.1).
+- **CLI UX**: `--help`/`-h`, `--version`/`-v`, unknown-option / unknown-command /
+  missing-required / flag-missing-value checks, and concise one-line error output instead
+  of stack traces.
 - **Skills and command**: `checkpoint-contract`, `workfeed-analysis`, `experience-ledger`
   (standard Agent Skills format) and a `/workfeed` slash command.
-- **CI**: test workflow (Node 23/24 matrix + `npm pack` manifest check).
+- **CI**: test workflow (Node 22/23/24 matrix + `npm pack` manifest check) and a
+  `pack-install-run` job that, on Linux (Node 22.18 and 24), builds, runs the full suite,
+  packs the tarball, installs it into a clean prefix and exercises `--version`, `--help`
+  and all three commands through the installed bin.
+- **Release process**: `docs/RELEASING.md` runbook (versioning axes, pre-release gate,
+  tag/publish/GitHub-Release steps, npm provenance + 2FA, post-release verification,
+  failure handling). Process defined only — no release cut.
 
 Fixed (pre-release hardening):
 
