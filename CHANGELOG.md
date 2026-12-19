@@ -64,6 +64,14 @@ Fixed (pre-release hardening):
   real schema's required sets, consts and the `ok:false -> status` conditional.
 - **Test suites failed on Windows**: fixture paths resolved via `new URL().pathname`
   (percent-encoded) now use `fileURLToPath`.
+- **`edit` records were double-imported**: the `note` filter excluded `request`/`response`
+  but not `edit`, so one trace edit produced both a `ctx_edit` and a `note(kind:"edit")`,
+  inflating note counts and blurring the four-way event-semantics split. `edit` is now
+  excluded from notes, with a regression test.
+- **Overstated timestamp ordering**: the docs/schema promised a journal-wide non-decreasing
+  `ts`, which does not hold — import emits per semantic pass (calls, edits, notes, boundaries)
+  and a journal may append several sessions. The guarantee is relaxed to "preserve the source
+  event time; no global ordering" (sort by `ts`/`sid` if a chronological view is needed).
 
 Verified on real sessions (Ubuntu 24.04, FreeHand 0.1.6 containerized, `deepseek-flash`):
 headless session, resume continuation with `freehand trace --verify` 4/4, re-import
