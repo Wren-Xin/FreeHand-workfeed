@@ -24,16 +24,18 @@
   },
   "type": "module",
   "bin": {
-    "freehand-workfeed": "src/cli.ts"
+    "freehand-workfeed": "dist/cli.js"
   },
   "files": [
-    "src",
+    "dist",
     "schemas",
     "docs",
     "skills",
     "commands"
   ],
   "scripts": {
+    "build": "node scripts/build.mjs",
+    "prepare": "npm run build",
     "test": "node --experimental-strip-types test/run.mjs"
   },
   "engines": {
