@@ -5,7 +5,8 @@ Status: `schemaVersion = 4` — see [../schemas/workfeed-event-v4.schema.json](.
 ## What this protocol is
 
 An append-only JSONL journal derived from FreeHand's CallTrace by import. The trace is the
-source of truth; the journal is a lossless, replayable projection with attribution added.
+source of truth; the journal is a replayable projection with attribution added (deliberately
+pointer-level — request/response bodies stay in the trace, not copied).
 Derived digests are computed from the journal by replay, never accumulated in memory.
 
 ## Event-semantics split (four ways, never merged)

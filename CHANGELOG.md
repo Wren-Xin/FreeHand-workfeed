@@ -46,8 +46,9 @@ Added:
 
 Fixed (pre-release hardening):
 
-- **Installed CLI could not start**: the published `bin` pointed at `src/cli.ts`, which
-  Node rejects with `ERR_UNKNOWN_FILE_EXTENSION`. Added a zero-dependency build
+- **Installed CLI could not start**: the published `bin` pointed at `src/cli.ts`, which Node
+  refuses with `ERR_UNSUPPORTED_NODE_MODULES_TYPE_STRIPPING` when the package is installed under
+  `node_modules` (type stripping is disabled there). Added a zero-dependency build
   (`scripts/build.mjs`, Node's `stripTypeScriptTypes`) that emits `dist/*.js` and rewrites
   `.ts` specifiers; `bin`/`files`/`prepare` now target `dist/cli.js`. CI gained a
   `pack-install-run` job that packs the tarball, installs it into a clean prefix on Linux

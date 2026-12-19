@@ -3,9 +3,10 @@
  * build — emit runnable JavaScript to dist/ from the TypeScript sources in src/.
  *
  * Why this exists: the published package must not hand Node a `.ts` file. npm
- * creates a bin shim that runs `node <pkg>/src/cli.ts`, which Node refuses with
- * ERR_UNKNOWN_FILE_EXTENSION unless the whole process was started with the
- * type-stripping flag. So we ship plain `.js` under dist/ and point bin at it.
+ * creates a bin shim that runs `node <pkg>/src/cli.ts`, and because the package
+ * lives under node_modules — where Node disables type stripping — that fails with
+ * ERR_UNSUPPORTED_NODE_MODULES_TYPE_STRIPPING. So we ship plain `.js` under dist/
+ * and point bin at it.
  *
  * Zero build dependencies: uses Node's own module.stripTypeScriptTypes (Node
  * >=22.13). The sources use only erasable type syntax (interfaces, annotations),
