@@ -50,8 +50,11 @@ import against the same journal skips calls already present (matched by `key`).
   On `ok:false` the line always carries `status` (normalized to `"unknown"` when the provider
   gave none) so it stays schema-valid, and preserves the upstream `error` string verbatim when present;
 - a checkpoint edited under the same `cpId` is **visible**: the boundary line carries a `cpHash`
-  of its semantic payload and the idempotency key includes it, so re-import appends a revision
-  line rather than skipping the change (replay reports it as a fact, not a verdict).
+  over its semantic payload — claim / basis / supersedes / task **and its evidence references** —
+  and the idempotency key includes it, so re-import appends a revision line rather than skipping
+  the change. Adding, replacing or deleting an evidence reference is therefore visible too, even
+  though the stale `evidence_reg` line stays in the append-only journal (replay reports it as a
+  fact, not a verdict).
 
 ## Known boundaries
 

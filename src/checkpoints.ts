@@ -4,11 +4,12 @@
  * Reads the model-maintained checkpoint directory (append-only files under
  * `<projectRoot>/.workfeed/checkpoints/`) and the evidence files it references,
  * and emits journal lines:
- *   boundary     — one per checkpoint file (id, cpHash, claim, supersedes, task,
- *                  basis). The key is namespaced by sid AND the content hash, so
- *                  editing claim/basis/supersedes/task under the same id appends a
- *                  revision line instead of being skipped — a modified checkpoint is
- *                  visible in the journal. An unchanged re-import stays idempotent.
+ *   boundary     — one per checkpoint file (id, cpHash, claim, supersedes, task, basis,
+ *                  evidence). The key is namespaced by sid AND a content hash over
+ *                  claim/basis/supersedes/task/evidence, so editing any of them — including
+ *                  adding, replacing or deleting an evidence reference — under the same id
+ *                  appends a revision line instead of being skipped. An unchanged
+ *                  re-import stays idempotent.
  *   evidence_reg — one per referenced evidence file, with the content hash computed
  *                  by import at registration time. The FIRST registration is the
  *                  anchor; later re-imports keep the first-seen key (idempotency),
@@ -84,11 +85,20 @@ export function scanCheckpoints(opts: CheckpointDirOptions): CheckpointScan {
     const claim = typeof cp.claim === "string" ? cp.claim : undefined;
     const supersedes = Array.isArray(cp.supersedes) ? cp.supersedes.filter((s): s is string => typeof s === "string") : [];
     const basis = Array.isArray(cp.basis) ? cp.basis.filter((b): b is string => typeof b === "string") : [];
-    // Content hash over the semantic payload (not the file name / ts), so a model
-    // editing claim/basis/supersedes/task under the same id produces a DIFFERENT
-    // key. Re-import then appends a revision line instead of silently skipping it.
+    // Normalized evidence reference set (valid string paths, deduped, sorted) — order
+    // changes are not a semantic edit, but adding / replacing / removing a reference is.
+    const evidencePaths = [...new Set(
+      (Array.isArray(cp.evidence) ? cp.evidence : [])
+        .map((ev) => (typeof ev?.path === "string" ? ev.path : undefined))
+        .filter((p): p is string => !!p),
+    )].sort();
+    // Content hash over the semantic payload (claim/basis/supersedes/task AND the
+    // evidence references), so a model editing any of them under the same id produces a
+    // DIFFERENT key. Re-import then appends a revision line instead of silently skipping
+    // it — including deleting or replacing an evidence reference, which is otherwise
+    // invisible because the stale evidence_reg line stays in the append-only journal.
     const cpHash = createHash("sha256")
-      .update(JSON.stringify({ claim: claim ?? null, basis, supersedes, task }))
+      .update(JSON.stringify({ claim: claim ?? null, basis, supersedes, task, evidence: evidencePaths }))
       .digest("hex")
       .slice(0, 16);
     scan.boundaryLines.push({
@@ -99,6 +109,7 @@ export function scanCheckpoints(opts: CheckpointDirOptions): CheckpointScan {
         claim,
         supersedes,
         basis,
+        evidence: evidencePaths,
         source: file,
       },
       key: `boundary:${opts.sid}:${cp.id}:${cpHash}`,

@@ -134,4 +134,35 @@ export async function run() {
     assert.equal(r.boundaries, 0);
     assert.equal(r.evidenceRegs, 0);
   }
+
+  // CASE: evidence-reference edits (add / replace / remove) are visible as revisions
+  {
+    const proj = mkdtempSync(join(tmpdir(), "fhwf-evrev-"));
+    const home = traceHome();
+    mkdirSync(join(proj, ".workfeed", "checkpoints"), { recursive: true });
+    mkdirSync(join(proj, "evidence"), { recursive: true });
+    for (const n of ["a", "b", "c", "d"]) writeFileSync(join(proj, "evidence", n + ".txt"), n);
+    const cpPath = join(proj, ".workfeed", "checkpoints", "cp-e.json");
+    const journal = join(proj, "j.jsonl");
+    const writeCp = (paths) => writeFileSync(cpPath, JSON.stringify({ v: 1, id: "cp-e", task: 1, claim: "c", basis: [], supersedes: [], evidence: paths.map((p) => ({ path: p })), ts: "2026-12-19T13:00:00Z" }));
+    const doImport = () => importTrace({ sessionRoot: SID, freehandHome: home, outPath: journal, projectRoot: proj, pid: 7 });
+
+    writeCp(["evidence/a.txt", "evidence/b.txt"]);
+    doImport();
+    assert.equal(replayJournal(journal, { evidenceRoot: proj }).boundaries.revisions.length, 0, "single version, no revision yet");
+
+    writeCp(["evidence/a.txt", "evidence/b.txt", "evidence/c.txt"]); // add
+    assert.ok(doImport().emitted >= 1, "adding an evidence reference emits a revision");
+
+    writeCp(["evidence/a.txt", "evidence/d.txt"]); // replace b->d (and drop c)
+    assert.ok(doImport().emitted >= 1, "replacing evidence references emits a revision");
+
+    writeCp(["evidence/a.txt"]); // remove d
+    assert.ok(doImport().emitted >= 1, "removing an evidence reference emits a revision");
+
+    const r = replayJournal(journal, { evidenceRoot: proj });
+    assert.equal(r.boundaries.revisions.length, 1, "one cpId revised");
+    assert.equal(r.boundaries.revisions[0].versions, 4, "four distinct evidence sets recorded");
+    assert.ok(r.anomalies.some((a) => a.startsWith("checkpoint revision:")));
+  }
 }

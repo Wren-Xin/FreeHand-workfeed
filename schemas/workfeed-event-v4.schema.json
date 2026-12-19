@@ -68,9 +68,10 @@
       "properties": {
         "t": { "const": "boundary" },
         "cpId": { "type": "string" },
-        "cpHash": { "type": "string", "description": "content hash of claim/basis/supersedes/task; changes when the checkpoint is edited" },
+        "cpHash": { "type": "string", "description": "content hash of claim/basis/supersedes/task/evidence; changes when the checkpoint (including its evidence references) is edited" },
         "claim": { "type": "string" },
-        "supersedes": { "type": "array", "items": { "type": "string" } }
+        "supersedes": { "type": "array", "items": { "type": "string" } },
+        "evidence": { "type": "array", "items": { "type": "string" }, "description": "normalized evidence reference paths declared by the checkpoint; part of the revision hash" }
       },
       "required": ["t", "cpId"]
     },
