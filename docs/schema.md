@@ -25,7 +25,8 @@ boundaries) but must never merge their semantics.
 
 Every line: `v` (4), `ts` (epoch ms, non-decreasing), `sid` (trace dir name), `task` (0 until
 the boundary contract assigns attribution), `pid` (importer), `t` (type), `key` (idempotency
-join, `call:n:phase:attempt` shape — unique within a journal).
+join, `call:n:phase:attempt` shape — unique within a journal). The optional `item` (work item
+id, ≥1) is reserved and absent on all lines produced today.
 
 ## Line syntax
 

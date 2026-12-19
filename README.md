@@ -4,7 +4,7 @@
 
 跨 harness 的工作流证据层之 FreeHand 侧：读取 [FreeHand](https://github.com/microsoft/FreeHand) 的官方 CallTrace，重放为追加式 JSONL 账、聚合出模型可读 digest——不做采集，只做读取适配与证据对账。
 
-**状态：开发中（CLI 未提供，暂以库/测试形态存在）。** import 适配层、replay/digest 内核、checkpoint/evidence 生产者与 skills 均已落地并有测试覆盖。
+**状态：开发中。** import 适配层、replay/digest 内核、checkpoint/evidence 生产者、CLI 与 skills 均已落地并有测试覆盖。
 
 ## 组成
 
@@ -17,18 +17,15 @@
 
 ## Usage
 
-库形态（CLI 封装待做）：
+CLI（`npm i -g freehand-workfeed` 后）：
 
-```js
-import { importTrace } from "freehand-workfeed/src/import.ts";
-
-// 仅 trace
-importTrace({ sessionRoot: "<sid>", freehandHome: "~/.freehand", outPath: "workfeed.jsonl" });
-
-// 含边界契约（模型自维护的 checkpoints + evidence）
-importTrace({ sessionRoot: "<sid>", freehandHome: "~/.freehand", outPath: "workfeed.jsonl", projectRoot: "." });
+```sh
+freehand-workfeed import --session <sid> [--home ~/.freehand] --out workfeed.jsonl [--project .]
+freehand-workfeed digest --journal workfeed.jsonl [--evidence-root .] [--title <name>]
+freehand-workfeed replay --journal workfeed.jsonl [--evidence-root .]
 ```
 
+`--session` 接受会话 id（配 `--home`）、`sessions/` 下的会话目录、或直接一个 trace 目录。
 import 幂等——同一账重跑只补新增行。`skills/` 下为标准 Agent Skills 文件：拷入 `~/.freehand/skills/`（或项目 `.agents/skills/`）即可被 FreeHand 告知；`commands/workfeed.md` 拷入 `~/.freehand/commands/` 即为 `/workfeed` 命令。
 
 ## 设计要点（行为契约）

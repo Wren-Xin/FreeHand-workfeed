@@ -4,6 +4,7 @@ const suites = [
   "import.test.mjs",
   "replay.test.mjs",
   "checkpoints.test.mjs",
+  "schema-docs.test.mjs",
 ];
 let failed = 0;
 for (const file of suites) {

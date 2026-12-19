@@ -6,11 +6,13 @@
  * The replay/import code must not hard-code these layouts; everything goes through here.
  */
 
+import { existsSync } from "node:fs";
+
 export interface TracePaths {
   /** directory containing blobs.jsonl and requests.jsonl */
   traceDir: string;
   /** how it was resolved — for diagnostics only */
-  via: "session-root" | "hidden-sibling";
+  via: "trace-dir" | "session-root" | "hidden-sibling";
 }
 
 const TRACE_DIRNAME = "trace";
@@ -34,6 +36,9 @@ function baseName(p: string): string {
  * a session id given together with `freehandHome`.
  */
 export function locateTrace(root: string, freehandHome?: string): TracePaths {
+  // convenience: an existing directory that IS a trace dir (contains requests.jsonl) is used as-is
+  const direct = join(root, "requests.jsonl");
+  if (existsSync(direct)) return { traceDir: root.replace(/[\\/]+$/, ""), via: "trace-dir" };
   if (freehandHome && !root.includes(SESSIONS_DIRNAME) && !root.includes("/") && !root.includes("\\")) {
     // bare session id + home → $FREEHAND_HOME/trace/<id>
     return { traceDir: join(freehandHome, TRACE_DIRNAME, root), via: "session-root" };

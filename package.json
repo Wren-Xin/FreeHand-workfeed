@@ -23,6 +23,9 @@
     "url": "https://github.com/Wren-Xin/FreeHand-workfeed/issues"
   },
   "type": "module",
+  "bin": {
+    "freehand-workfeed": "src/cli.ts"
+  },
   "files": [
     "src",
     "schemas",
@@ -34,6 +37,6 @@
     "test": "node --experimental-strip-types test/run.mjs"
   },
   "engines": {
-    "node": ">=22.19.0"
+    "node": ">=23.6.0"
   }
 }

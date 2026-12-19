@@ -71,7 +71,10 @@ interface JournalLine {
 }
 
 function parseJournal(journalPath: string, anomalies: string[], corruptRef: { n: number }): JournalLine[] {
-  if (!existsSync(journalPath)) return [];
+  if (!existsSync(journalPath)) {
+    // absence of a journal is not an empty ledger — same discipline as import's missing trace
+    throw new Error(`journal not found: ${journalPath} (import first, then replay)`);
+  }
   const out: JournalLine[] = [];
   const text = readFileSync(journalPath, "utf8");
   const lines = text.split("\n");
