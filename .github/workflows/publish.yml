@@ -66,9 +66,9 @@ jobs:
         run: |
           set -euo pipefail
           PKG="$(node -p "require('./package.json').version")"
-          for i in 1 2 3 4 5 6; do
+          for i in $(seq 1 10); do
             if npm view "freehand-workfeed@$PKG" version >/dev/null 2>&1; then echo "live: $PKG"; break; fi
-            echo "not propagated yet, retry $i"; sleep 20
+            echo "not propagated yet, retry $i"; sleep 30
           done
           PREFIX="$(mktemp -d)"
           npm install --prefix "$PREFIX" --no-audit --no-fund "freehand-workfeed@$PKG"
