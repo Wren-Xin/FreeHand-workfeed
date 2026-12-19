@@ -32,7 +32,8 @@ export interface ReplayResult {
   ctxEdits: { count: number; removedTotal: number; addedTotal: number };
   notes: { count: number; kinds: Record<string, number> };
   boundaries: {
-    count: number;
+    count: number; // total boundary lines (revision versions observed)
+    unique: number; // distinct checkpoints (unique sid+cpId)
     chains: { cpId: string; supersedes: string[]; claim?: string; cpHash?: string }[];
     revisions: { sid: string; cpId: string; versions: number; hashes: string[] }[];
   };
@@ -207,7 +208,7 @@ export function replayJournal(journalPath: string, opts?: { evidenceRoot?: strin
       addedTotal: edits.reduce((a, l) => a + (typeof l.added === "number" ? l.added : 0), 0),
     },
     notes: { count: notes.length, kinds: noteKinds },
-    boundaries: { count: boundaryLines.length, chains, revisions },
+    boundaries: { count: boundaryLines.length, unique: byCp.size, chains, revisions },
     evidence: { registered: firstSeen.size, mismatches, missingFiles },
     anomalies,
     corruptJournalLines: corruptRef.n,

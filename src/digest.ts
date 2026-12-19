@@ -53,7 +53,8 @@ export function renderDigest(opts: DigestOptions): string {
   if (r.boundaries.count > 0) {
     out.push(`## boundary observations`);
     out.push(`> All items below are model-asserted (checkpoint contract). The framework does not verify claims.`);
-    out.push(`- checkpoints: ${r.boundaries.count}`);
+    out.push(`- checkpoints: ${r.boundaries.unique}`);
+    if (r.boundaries.count > r.boundaries.unique) out.push(`- boundary lines (revision versions): ${r.boundaries.count}`);
     const superseded = r.boundaries.chains.flatMap((c) => c.supersedes.map((s) => ({ from: s, to: c.cpId })));
     if (superseded.length) for (const s of superseded) out.push(`- supersedes: ${s.from} → ${s.to}`);
     if (r.boundaries.revisions.length) {
@@ -66,7 +67,7 @@ export function renderDigest(opts: DigestOptions): string {
   // evidence integrity — only when evidence was registered
   if (r.evidence.registered > 0 || r.evidence.mismatches.length > 0 || r.evidence.missingFiles.length > 0) {
     out.push(`## evidence integrity`);
-    out.push(`> First-registered hash is the anchor (recorded in this journal, which the model cannot silently rewrite). Recomputed at replay time.`);
+    out.push(`> First-registered hash is the anchor (recorded in this importer-written, append-only journal) and recomputed at replay time. The model shares the journal's permission boundary, so this is detection, not prevention: a consistent rewrite of both the evidence file and the journal is not caught.`);
     out.push(`- registered evidence files: ${r.evidence.registered}`);
     for (const m of r.evidence.mismatches)
       out.push(`- evidence mismatch (fact, not verdict): cp=${m.cpId} path=${m.path} registered=${m.registeredSha256} current=${m.currentSha256}`);
