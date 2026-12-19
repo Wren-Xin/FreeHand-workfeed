@@ -1,7 +1,8 @@
-// Test runner — mirrors pi-workfeed's run.mjs shape: each test file exports { name, run }.
+// Test runner — each test file exports { name, run }.
 const suites = [
   "trace-locator.test.mjs",
   "import.test.mjs",
+  "replay.test.mjs",
 ];
 let failed = 0;
 for (const file of suites) {

@@ -7,7 +7,7 @@
  *   call      — one model-call attempt (request→response pair; retries are separate lines)
  *   ctx_edit  — one transcript edit (counts only; blob hashes stay in the trace, pointer not copy)
  *   note      — an unparsed trace record (raw line preserved; never dropped)
- * Task attribution is 0 until the boundary contract lands (B2); `item` is absent.
+ * Task attribution is 0 until the boundary contract lands; `item` is absent.
  *
  * Idempotency: each emitted line carries `call` join keys; re-importing the same
  * session skips calls already present in the target journal.

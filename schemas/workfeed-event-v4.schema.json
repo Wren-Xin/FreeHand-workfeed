@@ -10,7 +10,7 @@
     "ts": { "type": "integer", "minimum": 0, "description": "epoch milliseconds; non-decreasing within a file" },
     "sid": { "type": "string", "minLength": 1, "description": "session id; for import this is the CallTrace directory name" },
     "task": { "type": "integer", "minimum": 0, "description": "task index; 0 until the boundary contract assigns attribution" },
-    "item": { "type": "integer", "minimum": 1, "description": "work item id; absent on FreeHand-native lines until B2" },
+    "item": { "type": "integer", "minimum": 1, "description": "work item id; absent on FreeHand-native lines until the boundary contract lands" },
     "pid": { "type": "integer", "minimum": 1, "description": "process id that wrote the line (the importer, on v4 lines)" },
     "t": { "type": "string", "description": "event type" },
     "key": { "type": "string", "minLength": 1, "description": "idempotency join key (call:n:phase:attempt shape); unique within a journal" }
@@ -63,7 +63,7 @@
       "required": ["t", "kind", "raw"]
     },
     {
-      "description": "reserved for B2/B3 — boundary contract (checkpoint claims, supersedes, model-asserted facts). Not yet written by any producer.",
+      "description": "reserved for the boundary contract (checkpoint claims, supersedes, model-asserted facts). Not yet written by any producer.",
       "properties": {
         "t": { "const": "boundary" },
         "cpId": { "type": "string" },
@@ -73,7 +73,7 @@
       "required": ["t", "cpId"]
     },
     {
-      "description": "reserved for B2/B3 — evidence registration with sha256 anchoring against the journal (trust anchor is this journal, not the model-editable checkpoint file). Not yet written by any producer.",
+      "description": "reserved for evidence registration with sha256 anchoring against the journal (trust anchor is this journal, not the model-editable checkpoint file). Not yet written by any producer.",
       "properties": {
         "t": { "const": "evidence_reg" },
         "cpId": { "type": "string" },

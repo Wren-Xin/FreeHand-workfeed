@@ -2,18 +2,18 @@
 
 > 证据层，不是日志层。（Evidence layer, not a log layer.）
 
-跨 harness 的工作流证据层之 FreeHand 侧：把 [pi-workfeed](https://github.com/Wren-Xin/pi-workfeed) 的证据内核适配到 [FreeHand](https://github.com/microsoft/FreeHand) 的契约——不做采集（复用官方 CallTrace），只做读取适配、模型可读 digest 与告知型 skill。
+跨 harness 的工作流证据层之 FreeHand 侧：读取 [FreeHand](https://github.com/microsoft/FreeHand) 的官方 CallTrace，重放为追加式 JSONL 账、聚合出模型可读 digest——不做采集，只做读取适配与证据对账。
 
-**状态：方案草案阶段，无可用功能。** 本仓当前只有骨架与契约文档，开发未开工，一切以 `docs/` 下的方案草案为准。此声明在最小组件落地前不撤。
+**状态：开发中（CLI 未提供，暂以库/测试形态存在）。** import 适配层与 replay/digest 内核已落地并有测试覆盖；checkpoint 契约与 skills 尚未写入。行为契约见 `docs/schema.md`。
 
-## 组成（规划）
+## 组成
 
 | 组件 | 形态 | 状态 |
 |---|---|---|
-| `import` | CallTrace → 追加式 workfeed JSONL（幂等，按 call id 去重） | 未开工 |
-| `digest` | replay 聚合 + boundary observations + evidence 完整性对账 | 未开工 |
-| skills | workfeed-analysis（改版）/ checkpoint 契约 / experience | 未开工 |
-| `/workfeed` | 自定义命令（一个 md） | 未开工 |
+| `import` | CallTrace → 追加式 workfeed JSONL（wire v4，幂等，按 call id 去重） | 已落地 |
+| `replay` / `digest` | 聚合三事实（checkpoint 链 / 调用失败 / 重试分列）+ evidence 哈希账上对账 → 模型可读 markdown | 已落地 |
+| checkpoint 契约 skill + evidence 登记生产者 | Agent Skills 格式 | 未落地 |
+| `/workfeed` | 自定义命令（一个 md） | 未落地 |
 
 ## 设计要点（规划中的行为契约）
 
